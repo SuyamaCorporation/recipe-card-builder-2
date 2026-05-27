@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>レシピカードビルダー</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<style>
+  body { font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", "Hiragino Sans", "Noto Sans JP", sans-serif; }
+  .serif { font-family: "Hiragino Mincho ProN", "Yu Mincho", serif; }
+  .grad { background: linear-gradient(135deg, #fef3c7 0%, #fde68a 50%, #fca5a5 100%); min-height: 100vh; }
+  .paper {
+    background: #fffbeb;
+    box-shadow: 0 8px 24px rgba(120, 53, 15, 0.18), inset 0 0 0 1px rgba(180, 83, 9, 0.18);
+    background-image:
+      linear-gradient(rgba(180, 83, 9, 0.05) 1px, transparent 1px);
+    background-size: 100% 28px;
+  }
+  .card-pop { animation: pop 0.4s ease-out; }
+  @keyframes pop {
+    0% { transform: scale(0.96); opacity: 0; }
+    100% { transform: scale(1); opacity: 1; }
+  }
+  .chip { display: inline-block; padding: 2px 10px; border-radius: 9999px; background: #fed7aa; color: #7c2d12; font-size: 0.75rem; font-weight: bold; }
+  @media print {
+    body * { visibility: hidden; }
+    #print-area, #print-area * { visibility: visible; }
+    #print-area { position: absolute; left: 0; top: 0; width: 100%; padding: 1cm; background: white !important; box-shadow: none !important; }
+    .no-print { display: none !important; }
+    .grad { background: white !important; }
+  }
+</style>
+</head>
+<body class="grad text-amber-950 py-6 px-4">
+<main class="max-w-6xl mx-auto">
+  <header class="mb-4 text-center no-print">
+    <h1 class="text-3xl font-bold text-orange-900 serif">🍳 レシピカードビルダー</h1>
+    <p class="text-sm text-amber-800 mt-1">作って印刷して冷蔵庫に貼る・保存20件</p>
+  </header>
+
+  <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+    <!-- フォーム -->
+    <section class="lg:col-span-5 bg-white/70 rounded-2xl p-4 no-print">
+      <h2 class="text-orange-800 font-bold mb-3">レシピ入力</h2>
+      <label class="block mb-2">
+        <span class="text-xs text-amber-800">レシピ名</span>
+        <input id="r-name" type="text" class="w-full bg-amber-50 rounded px-2 py-1 border border-amber-300" placeholder="鶏の照り焼き" aria-label="レシピ名">
+      </label>
+      <div class="grid grid-cols-2 gap-2 mb-2">
+        <label class="block">
+          <span class="text-xs text-amber-800">所要時間 (分)</span>
+          <input id="r-time" type="number" min="1" max="999" value="30" class="w-full bg-amber-50 rounded px-2 py-1 border border-amber-300" aria-label="所要時間分">
+        </label>
+        <label class="block">
+          <span class="text-xs text-amber-800">人数 (人前)</span>
+          <input id="r-serves" type="number" min="1" max="20" value="2" class="w-full bg-amber-50 rounded px-2 py-1 border border-amber-300" aria-label="人数">
+        </label>
+      </div>
+      <label class="block mb-2">
+        <span class="text-xs text-amber-800">材料 (1行1品目)</span>
+        <textarea id="r-ingredients" class="w-full h-28 bg-amber-50 rounded px-2 py-1 border border-amber-300 text-sm" placeholder="鶏もも肉 1枚&#10;醤油 大さじ2&#10;砂糖 大さじ1" aria-label="材料リスト"></textarea>
+      </label>
+      <label class="block mb-3">
+        <span class="text-xs text-amber-800">手順 (1行1ステップ)</span>
+        <textarea id="r-steps" class="w-full h-32 bg-amber-50 rounded px-2 py-1 border border-amber-300 text-sm" placeholder="鶏肉に塩をふる&#10;フライパンで両面焼く&#10;タレを絡める" aria-label="手順リスト"></textarea>
+      </label>
+      <div class="grid grid-cols-2 gap-2">
+        <button id="preview-btn" class="py-2 rounded-lg bg-orange-500 hover:bg-orange-400 text-white font-bold" aria-label="プレビュー更新">👁 プレビュー</button>
+        <button id="save-btn" class="py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold" aria-label="保存">💾 保存</button>
+      </div>
+      <button id="print-btn" class="w-full mt-2 py-2 rounded-lg bg-amber-700 hover:bg-amber-600 text-white font-bold" aria-label="印刷">🖨 印刷する</button>
+      <div id="msg" class="text-xs text-emerald-700 mt-2 text-center" aria-live="polite">&nbsp;</div>
+    </section>
+
+    <!-- プレビュー -->
+    <section class="lg:col-span-5">
+      <div id="print-area" class="paper rounded-2xl p-6 card-pop">
+        <div class="border-b-2 border-amber-700 pb-2 mb-3">
+          <h2 id="pv-name" class="text-2xl font-bold text-orange-900 serif">鶏の照り焼き</h2>
+          <div class="text-xs mt-1 space-x-2">
+            <span class="chip">⏱ <span id="pv-time">30</span> 分</span>
+            <span class="chip">👥 <span id="pv-serves">2</span> 人前</span>
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-3 text-sm">
+          <div>
+            <h3 class="font-bold text-orange-800 mb-1">材料</h3>
+            <ul id="pv-ingredients" class="list-disc list-inside space-y-1 text-amber-900"></ul>
+          </div>
+          <div>
+            <h3 class="font-bold text-orange-800 mb-1">手順</h3>
+            <ol id="pv-steps" class="list-decimal list-inside space-y-1 text-amber-900"></ol>
+          </div>
+        </div>
+        <div class="mt-4 text-right text-xs text-amber-700 serif italic">— recipe-card-builder —</div>
+      </div>
+    </section>
+
+    <!-- 保存一覧 -->
+    <aside class="lg:col-span-2 no-print">
+      <div class="bg-white/70 rounded-2xl p-3">
+        <h2 class="text-orange-800 font-bold mb-2 text-sm">保存一覧 (<span id="count">0</span>/20)</h2>
+        <ul id="saved-list" class="space-y-1 text-sm" aria-live="polite"></ul>
+        <button id="clear-btn" class="mt-2 w-full py-1 rounded bg-rose-600 hover:bg-rose-500 text-white text-xs" aria-label="全消去">全消去</button>
+      </div>
+    </aside>
+  </div>
+</main>
+
+<script>
+const $ = (s) => document.querySelector(s);
+const KEY = 'recipe-card-builder:recipes';
+
+function escapeHtml(s) { return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+function setMsg(m) { $('#msg').textContent = m; setTimeout(() => { if ($('#msg').textContent === m) $('#msg').textContent = ' '; }, 2200); }
+
+function readForm() {
+  return {
+    name: $('#r-name').value.trim() || '無題のレシピ',
+    time: parseInt($('#r-time').value) || 0,
+    serves: parseInt($('#r-serves').value) || 1,
+    ingredients: $('#r-ingredients').value.split(/\r?\n/).map(s => s.trim()).filter(Boolean),
+    steps: $('#r-steps').value.split(/\r?\n/).map(s => s.trim()).filter(Boolean),
+    at: Date.now()
+  };
+}
+
+function setForm(r) {
+  $('#r-name').value = r.name;
+  $('#r-time').value = r.time;
+  $('#r-serves').value = r.serves;
+  $('#r-ingredients').value = (r.ingredients || []).join('\n');
+  $('#r-steps').value = (r.steps || []).join('\n');
+  renderPreview();
+}
+
+function renderPreview() {
+  const r = readForm();
+  $('#pv-name').textContent = r.name;
+  $('#pv-time').textContent = r.time;
+  $('#pv-serves').textContent = r.serves;
+  $('#pv-ingredients').innerHTML = (r.ingredients.length ? r.ingredients : ['(未入力)'])
+    .map(i => `<li>${escapeHtml(i)}</li>`).join('');
+  $('#pv-steps').innerHTML = (r.steps.length ? r.steps : ['(未入力)'])
+    .map(s => `<li>${escapeHtml(s)}</li>`).join('');
+  $('#print-area').classList.remove('card-pop');
+  void $('#print-area').offsetWidth;
+  $('#print-area').classList.add('card-pop');
+}
+
+function loadSaved() {
+  try { return JSON.parse(localStorage.getItem(KEY) || '[]'); } catch (e) { return []; }
+}
+function persist(list) { localStorage.setItem(KEY, JSON.stringify(list.slice(0, 20))); }
+
+function renderList() {
+  const list = loadSaved();
+  $('#count').textContent = list.length;
+  if (list.length === 0) {
+    $('#saved-list').innerHTML = '<li class="text-xs text-amber-700 italic">保存なし</li>';
+    return;
+  }
+  $('#saved-list').innerHTML = list.map((r, i) => `
+    <li class="flex items-center gap-1 bg-amber-50 rounded p-1">
+      <button data-i="${i}" class="load-btn flex-1 text-left text-amber-900 hover:text-orange-700 text-xs truncate" aria-label="レシピ${escapeHtml(r.name)}を読み込み">${escapeHtml(r.name)}</button>
+      <button data-i="${i}" class="del-btn text-rose-600 hover:text-rose-500 text-xs px-1" aria-label="レシピ${escapeHtml(r.name)}を削除">×</button>
+    </li>`).join('');
+  document.querySelectorAll('.load-btn').forEach(b => b.addEventListener('click', () => {
+    const list = loadSaved();
+    setForm(list[parseInt(b.dataset.i)]);
+    setMsg('読み込みました');
+  }));
+  document.querySelectorAll('.del-btn').forEach(b => b.addEventListener('click', () => {
+    const list = loadSaved();
+    list.splice(parseInt(b.dataset.i), 1);
+    persist(list); renderList();
+    setMsg('削除しました');
+  }));
+}
+
+$('#preview-btn').addEventListener('click', renderPreview);
+$('#save-btn').addEventListener('click', () => {
+  const r = readForm();
+  const list = loadSaved();
+  list.unshift(r);
+  persist(list); renderList(); renderPreview();
+  setMsg('保存しました ✓');
+});
+$('#print-btn').addEventListener('click', () => { renderPreview(); window.print(); });
+$('#clear-btn').addEventListener('click', () => {
+  if (!confirm('全レシピを削除しますか？')) return;
+  localStorage.removeItem(KEY); renderList(); setMsg('全消去しました');
+});
+
+['#r-name','#r-time','#r-serves','#r-ingredients','#r-steps'].forEach(s => {
+  $(s).addEventListener('input', renderPreview);
+});
+
+// seed
+const saved = loadSaved();
+if (saved.length === 0) {
+  setForm({
+    name: '鶏の照り焼き',
+    time: 30,
+    serves: 2,
+    ingredients: ['鶏もも肉 1枚', '醤油 大さじ2', 'みりん 大さじ2', '砂糖 大さじ1', 'サラダ油 少々'],
+    steps: ['鶏肉に塩をふる', 'フライパンを温め皮目から焼く', '両面に焼き色がついたら蓋をして蒸し焼き5分', '醤油・みりん・砂糖を加え絡める']
+  });
+} else {
+  setForm(saved[0]);
+}
+renderList();
+</script>
+</body>
+</html>
